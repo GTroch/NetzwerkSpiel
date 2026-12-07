@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAN-Party-Netz · Verbindungstest</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#0e1120; --card:#161a2d; --card2:#1d2239; --line:#2c3354; --text:#e8ebf7; --muted:#9aa3c7;
+    --accent:#3cc8ff; --green:#3ddc97; --red:#ff5d6c; --amber:#ffb547; --violet:#a98bff;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);background:#0b0e1a}
+  header h1{font-size:18px;margin:0;font-weight:600;letter-spacing:.2px}
+  header .sub{color:var(--muted);font-size:13px}
+  header .spacer{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;background:var(--card2);border:1px solid var(--line);color:var(--muted)}
+  .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .chip.ok .dot{background:var(--green)} .chip.bad .dot{background:var(--red)} .chip.wait .dot{background:var(--amber)}
+  main{padding:20px 22px;max-width:1400px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  h2{font-size:16px;margin:0 0 10px;font-weight:600}
+  h3{font-size:13px;margin:16px 0 8px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  p{margin:0 0 10px}
+  .muted{color:var(--muted)}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0f1326;color:var(--text);font-size:15px}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+  button{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:14px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#04202c;font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  button.danger{border-color:#6a2a35;color:#ffb3ba}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row > *{flex:1}
+  .start{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px;margin:30px auto}
+  .start .card{padding:24px}
+  .start .big{font-size:22px;letter-spacing:4px;text-align:center}
+  .note{font-size:12.5px;color:var(--muted);max-width:900px;margin:0 auto;text-align:center}
+  .error{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+  .app{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
+  .topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .code{font-size:26px;font-weight:700;letter-spacing:5px;color:var(--accent);padding:2px 12px;border:1px dashed var(--accent);border-radius:8px}
+  svg{width:100%;height:auto;display:block}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c)}
+  aside .card{margin-bottom:14px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+  .kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500}
+  .log{height:220px;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#0b0e1a;border:1px solid var(--line);border-radius:8px;padding:8px}
+  .log div{padding:2px 0;border-bottom:1px solid #151a30}
+  .log .ok{color:var(--green)} .log .bad{color:var(--red)} .log .info{color:var(--accent)} .log .warn{color:var(--amber)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500}
+  .toggle{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;cursor:pointer}
+  .toggle input{width:auto}
+  .hint{background:#11223a;border:1px solid #1f4c74;color:#cfe9ff;border-radius:8px;padding:10px 12px;font-size:13.5px;margin-top:12px}
+  .hidden{display:none !important}
+  .slot{cursor:pointer}
+  .slot:hover rect{stroke:var(--accent)}
+  .clickable{cursor:pointer}
+  @media (max-width:1000px){.app{grid-template-columns:1fr}.start{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>LAN-Party-Netz</h1>
+    <div class="sub">Wirtschaftsinformatik 9 · Verbindungstest (Prototyp)</div>
+  </div>
+  <div class="spacer"></div>
+  <span class="chip wait" id="chipSignal"><span class="dot"></span>Vermittlungsserver</span>
+  <span class="chip" id="chipConn"><span class="dot"></span>Netzwerk</span>
+</header>
+
+<main>
+  <!-- STARTSEITE -->
+  <section id="start">
+    <div class="start">
+      <div class="card">
+        <h2>Ich bin Schülerin / Schüler</h2>
+        <p class="muted">Gib den Raumcode von der Tafel und einen Spitznamen ein.</p>
+        <label for="inCode">Raumcode</label>
+        <input id="inCode" class="big" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+        <label for="inName">Spitzname (kein echter Name nötig)</label>
+        <input id="inName" maxlength="14" placeholder="z. B. PixelPanda" autocomplete="off">
+        <div style="margin-top:14px"><button class="primary" id="btnJoin" style="width:100%">Dem Netzwerk beitreten</button></div>
+        <div class="error" id="errJoin"></div>
+      </div>
+      <div class="card">
+        <h2>Ich bin die Lehrkraft</h2>
+        <p class="muted">Dein Browser wird zum <b>Server</b> des Netzwerks. Lass dieses Fenster während der Stunde geöffnet.</p>
+        <label for="inPorts">Anschlüsse je Neben-Switch</label>
+        <select id="inPorts">
+          <option value="5">5 Ports (wie im Buch, M2)</option>
+          <option value="8">8 Ports</option>
+          <option value="12">12 Ports</option>
+          <option value="16" selected>16 Ports (ganze Klasse)</option>
+        </select>
+        <div style="margin-top:14px"><button class="primary" id="btnHost" style="width:100%">Netzwerk starten</button></div>
+        <div class="error" id="errHost"></div>
+      </div>
+    </div>
+    <p class="note">Datenschutz: Es gibt keine Anmeldung, es wird nichts gespeichert. Die Verbindung läuft direkt zwischen den Browsern im Schulnetz; ein Vermittlungsserver (PeerJS) stellt nur den ersten Kontakt her.</p>
+  </section>
+
+  <!-- APP -->
+  <section id="app" class="hidden">
+    <div class="topbar">
+      <span class="muted">Raumcode:</span><span class="code" id="codeShow">----</span>
+      <span class="muted" id="roleShow"></span>
+      <div style="flex:1"></div>
+      <button id="btnCopy" class="hidden">Beitritts-Link kopieren</button>
+      <button id="btnLeave" class="danger">Verlassen</button>
+    </div>
+    <div class="app">
+      <div class="card">
+        <svg id="net" viewBox="0 0 960 560" role="img" aria-label="Netzwerkplan mit Server, Haupt-Switch und zwei Neben-Switches">
+          <g id="gNet"></g><g id="gPkt"></g>
+        </svg>
+        <div class="legend">
+          <span style="--c:var(--accent)">Ping (Anfrage)</span>
+          <span style="--c:var(--green)">Antwort</span>
+          <span style="--c:var(--red)">Paket verloren</span>
+          <span style="--c:var(--violet)">dein Rechner</span>
+        </div>
+        <div class="hint" id="hint"></div>
+      </div>
+
+      <aside>
+        <!-- Schüler-Panel -->
+        <div class="card hidden" id="pnlClient">
+          <h2>Mein Rechner</h2>
+          <dl class="kv">
+            <dt>Name</dt><dd id="myName">–</dd>
+            <dt>IP-Adresse</dt><dd id="myIp">noch keine</dd>
+            <dt>Angeschlossen an</dt><dd id="myPort">kein Kabel</dd>
+          </dl>
+          <h3>Kabel</h3>
+          <div class="row">
+            <button id="btnPlugA">In Switch A stecken</button>
+            <button id="btnPlugB">In Switch B stecken</button>
+          </div>
+          <div class="row" style="margin-top:8px"><button id="btnUnplug">Kabel ziehen</button></div>
+          <p class="muted" style="font-size:12.5px;margin-top:8px">Tipp: Du kannst auch direkt auf einen freien Port im Plan klicken.</p>
+        </div>
+
+        <!-- Ping (beide) -->
+        <div class="card">
+          <h2>Ping senden</h2>
+          <p class="muted" style="font-size:13px">Ein Ping prüft, ob ein anderer Rechner erreichbar ist, und misst die Laufzeit.</p>
+          <div class="row">
+            <select id="selTarget"></select>
+          </div>
+          <div class="row" style="margin-top:8px"><button class="primary" id="btnPing">Ping senden</button></div>
+        </div>
+
+        <!-- Lehrer-Panel -->
+        <div class="card hidden" id="pnlHost">
+          <h2>Steuerung (Lehrkraft)</h2>
+          <h3>Störungen simulieren</h3>
+          <label class="toggle"><input type="checkbox" data-fail="upA"> Uplink-Kabel zu Switch A ziehen</label>
+          <label class="toggle"><input type="checkbox" data-fail="upB"> Uplink-Kabel zu Switch B ziehen</label>
+          <label class="toggle"><input type="checkbox" data-fail="nsA"> Neben-Switch A fällt aus</label>
+          <label class="toggle"><input type="checkbox" data-fail="nsB"> Neben-Switch B fällt aus</label>
+          <label class="toggle"><input type="checkbox" data-fail="hs"> Haupt-Switch fällt aus</label>
+          <p class="muted" style="font-size:12.5px">Auch per Klick auf Kabel oder Switch im Plan.</p>
+          <h3>Raum</h3>
+          <label class="toggle"><input type="checkbox" id="chkLock"> Raum sperren (keine neuen Teilnehmer)</label>
+          <h3>Diagnose: echte Verbindungen</h3>
+          <div class="row"><button id="btnPingAll">Alle Rechner anpingen</button></div>
+          <div style="max-height:260px;overflow:auto;margin-top:8px">
+            <table>
+              <thead><tr><th>Name</th><th>IP</th><th>Port</th><th>Verbindung</th><th>ms</th></tr></thead>
+              <tbody id="tblClients"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Diagnose Schüler -->
+        <div class="card hidden" id="pnlDiag">
+          <h2>Verbindungsdiagnose</h2>
+          <dl class="kv">
+            <dt>Vermittlungsserver</dt><dd id="dSig">–</dd>
+            <dt>Lehrer-Rechner</dt><dd id="dHost">–</dd>
+            <dt>Verbindungsart</dt><dd id="dType">–</dd>
+          </dl>
+        </div>
+
+        <div class="card">
+          <h2>Protokoll</h2>
+          <div class="log" id="log"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ---------- Grundeinstellungen ---------- */
+const PREFIX = "aventinus-win9-lan-";          // macht unsere Raum-IDs eindeutig
+const ICE = { iceServers: [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" }
+]};
+const SERVER_IP = "192.168.1.1";
+const SEG = 380;                                // ms Animation pro Hop
+
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+
+let role = null, peer = null, myId = null, roomCode = null, hostConn = null;
+let S = { ports: 16, clients: {}, fail: { upA:false, upB:false, hs:false, nsA:false, nsB:false }, locked:false };
+const conns = {};          // Host: Peer-ID -> DataConnection
+const diag = {};           // Host: Peer-ID -> {ctype, rtt}
+const pendingHost = {};    // Host: weitergeleitete Pings
+const pendingPing = {};    // eigene Pings (Host und Schüler)
+const hostPings = {};      // Host: Diagnose-Pings
+let NODE = {}, EDGE = {};  // Layout für Animation
+
+/* ---------- Hilfsfunktionen ---------- */
+const rid = () => Math.random().toString(36).slice(2, 10);
+function el(tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function cleanName(n) {
+  n = String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 14);
+  return n || "Gast";
+}
+function log(text, cls = "") {
+  const d = document.createElement("div");
+  d.className = cls;
+  d.textContent = new Date().toLocaleTimeString("de-DE") + "  " + text;
+  const L = $("#log"); L.appendChild(d);
+  while (L.children.length > 120) L.removeChild(L.firstChild);
+  L.scrollTop = L.scrollHeight;
+}
+function chip(id, state, text) {
+  const c = $(id); c.className = "chip " + state; c.lastChild.textContent = text;
+}
+function nameOf(id) {
+  if (id === "server") return "Server";
+  return S.clients[id] ? S.clients[id].name : "unbekannt";
+}
+function ipOf(id) {
+  if (id === "server") return SERVER_IP;
+  return S.clients[id] && S.clients[id].ip;
+}
+function hint(html) { $("#hint").innerHTML = html; }
+
+/* ---------- Startseite ---------- */
+const params = new URLSearchParams(location.search);
+if (params.get("raum")) $("#inCode").value = params.get("raum").replace(/\D/g, "").slice(0, 4);
+$("#btnHost").onclick = startHost;
+$("#btnJoin").onclick = joinRoom;
+$("#inName").addEventListener("keydown", e => { if (e.key === "Enter") joinRoom(); });
+$("#inCode").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, ""); $("#errJoin").textContent = ""; });
+$("#btnLeave").onclick = () => { if (confirm("Netzwerk wirklich verlassen?")) location.href = location.pathname; };
+
+function showApp() {
+  $("#start").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  $("#codeShow").textContent = roomCode;
+}
+
+/* =====================================================================
+   LEHRKRAFT = SERVER (Host)
+   ===================================================================== */
+function startHost(attempt = 0) {
+  if (typeof Peer === "undefined") { $("#errHost").textContent = "Die Bibliothek PeerJS konnte nicht geladen werden (Internet/Filter prüfen)."; return; }
+  role = "host";
+  S.ports = +$("#inPorts").value;
+  roomCode = String(Math.floor(1000 + Math.random() * 9000));
+  $("#btnHost").disabled = true;
+  $("#errHost").textContent = "Verbinde mit dem Vermittlungsserver …";
+  peer = new Peer(PREFIX + roomCode, { config: ICE, debug: 1 });
+
+  peer.on("open", () => {
+    chip("#chipSignal", "ok", "Vermittlungsserver");
+    chip("#chipConn", "ok", "Server läuft");
+    showApp();
+    $("#roleShow").textContent = "· Du bist der Server (" + SERVER_IP + ")";
+    $("#pnlHost").classList.remove("hidden");
+    $("#btnCopy").classList.remove("hidden");
+    hint("Schreib den Raumcode <b>" + roomCode + "</b> an die Tafel. Die Schülerinnen und Schüler öffnen dieselbe Seite, geben den Code ein und stecken ihr Kabel in Switch A oder B.");
+    log("Netzwerk gestartet. Raumcode " + roomCode, "info");
+    render(); fillTargets();
+  });
+  peer.on("error", e => {
+    if (e.type === "unavailable-id" && attempt < 5) { peer.destroy(); startHost(attempt + 1); return; }
+    if (e.type === "peer-unavailable") return;
+    chip("#chipSignal", "bad", "Vermittlungsserver");
+    const msg = (e.type === "network" || e.type === "server-error" || e.type === "socket-error")
+      ? "Der Vermittlungsserver ist nicht erreichbar. Wird 0.peerjs.com im Schulnetz blockiert?"
+      : "Fehler: " + e.type;
+    $("#errHost").textContent = msg; $("#btnHost").disabled = false; log(msg, "bad");
+  });
+  peer.on("disconnected", () => { chip("#chipSignal", "wait", "Vermittlungsserver"); log("Verbindung zum Vermittlungsserver unterbrochen – neuer Versuch …", "warn"); setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1500); });
+  peer.on("connection", onHostConnection);
+  window.addEventListener("beforeunload", e => { if (Object.keys(conns).length) { e.preventDefault(); e.returnValue = ""; } });
+}
+
+function onHostConnection(conn) {
+  conn.on("open", () => {
+    if (S.locked) { conn.send({ t: "info", text: "Der Raum ist gesperrt.", cls: "bad" }); setTimeout(() => conn.close(), 600); return; }
+    let name = cleanName(conn.metadata && conn.metadata.name);
+    const taken = new Set(Object.values(S.clients).map(c => c.name));
+    let n = name, i = 2; while (taken.has(n)) n = name.slice(0, 12) + i++;
+    conns[conn.peer] = conn;
+    S.clients[conn.peer] = { name: n, sw: null, port: null, ip: null };
+    diag[conn.peer] = { ctype: "…", rtt: null };
+    conn.send({ t: "welcome", you: conn.peer, name: n });
+    log(n + " ist dem Netzwerk beigetreten.", "info");
+    pushState();
+  });
+  conn.on("data", d => hostOnData(conn.peer, d));
+  conn.on("close", () => removeClient(conn.peer));
+  conn.on("error", () => removeClient(conn.peer));
+}
+
+function removeClient(id) {
+  if (!S.clients[id]) return;
+  log(S.clients[id].name + " hat das Netzwerk verlassen.", "warn");
+  delete S.clients[id]; delete conns[id]; delete diag[id];
+  pushState();
+}
+function sendTo(id, msg) { const c = conns[id]; if (c && c.open) c.send(msg); }
+function broadcast(msg) { for (const id in conns) sendTo(id, msg); }
+function publicState() { return { t: "state", ports: S.ports, fail: S.fail, locked: S.locked, clients: S.clients }; }
+function pushState() { broadcast(publicState()); render(); fillTargets(); renderHostTable(); }
+
+function occupant(sw, port) {
+  for (const id in S.clients) { const c = S.clients[id]; if (c.sw === sw && c.port === port) return id; }
+  return null;
+}
+function firstFree(sw) { for (let p = 1; p <= S.ports; p++) if (!occupant(sw, p)) return p; return null; }
+function dhcp() {
+  for (let i = 10; i < 250; i++) {
+    const ip = "192.168.1." + i;
+    if (!Object.values(S.clients).some(c => c.ip === ip)) return ip;
+  }
+  return null;
+}
+
+function hostOnData(id, d) {
+  if (!d || typeof d !== "object" || !S.clients[id]) return;
+  const c = S.clients[id];
+  switch (d.t) {
+    case "plug": {
+      const sw = d.sw === "A" || d.sw === "B" ? d.sw : null;
+      let port = d.port === "auto" ? firstFree(sw) : parseInt(d.port, 10);
+      if (!sw || !(port >= 1 && port <= S.ports)) { sendTo(id, { t: "info", text: "Kein freier Port an Switch " + d.sw + ".", cls: "bad" }); return; }
+      const occ = occupant(sw, port);
+      if (occ && occ !== id) { sendTo(id, { t: "info", text: "Port " + port + " ist schon belegt.", cls: "bad" }); return; }
+      const first = !c.ip;
+      c.sw = sw; c.port = port; if (!c.ip) c.ip = dhcp();
+      log(c.name + " steckt das Kabel in Switch " + sw + ", Port " + port + ".");
+      if (first) sendTo(id, { t: "info", text: "DHCP-Server: Du bekommst die IP-Adresse " + c.ip + ".", cls: "ok" });
+      pushState(); break;
+    }
+    case "unplug":
+      if (c.sw) { log(c.name + " zieht das Kabel."); c.sw = null; c.port = null; c.ip = null; pushState(); }
+      break;
+    case "ping":
+      if (typeof d.pid === "string") routePing(id, String(d.to), d.pid);
+      break;
+    case "pong": {
+      const p = pendingHost[d.pid];
+      if (!p || p.to !== id) return;
+      delete pendingHost[d.pid];
+      const wait = Math.max(0, (p.path.length - 1) * SEG - (Date.now() - p.t0));
+      setTimeout(() => animAll(p.path.slice().reverse(), "pong"), wait);
+      deliverPong(p.src, d.pid, id, p.path.length - 1);
+      break;
+    }
+    case "hpong": {
+      const h = hostPings[d.hid]; if (!h) return;
+      delete hostPings[d.hid];
+      if (diag[id]) diag[id].rtt = Math.round(performance.now() - h.ts);
+      renderHostTable(); break;
+    }
+    case "diag":
+      if (diag[id]) { diag[id].ctype = String(d.ctype).slice(0, 40); renderHostTable(); }
+      break;
+  }
+}
+
+/* Weg eines Pakets durch die simulierten Switches */
+function attach(id) {
+  if (id === "server") return "H";
+  const c = S.clients[id]; return c && c.sw ? c.sw : null;
+}
+function route(a, b) {
+  const sa = attach(a), sb = attach(b);
+  if (!sa) return { err: "Der Absender ist an keinen Switch angeschlossen." };
+  if (!sb) return { err: "Das Ziel ist an keinen Switch angeschlossen." };
+  const p = [a];
+  if (sa === sb && sa !== "H") p.push("ns" + sa);
+  else { if (sa !== "H") p.push("ns" + sa); p.push("hs"); if (sb !== "H") p.push("ns" + sb); }
+  p.push(b);
+  for (let i = 1; i < p.length; i++) {
+    const u = p[i - 1], v = p[i], e = [u, v].sort().join("|");
+    if (e === "hs|nsA" && S.fail.upA) return { err: "Das Uplink-Kabel zwischen Haupt-Switch und Switch A ist gezogen.", partial: p.slice(0, i) };
+    if (e === "hs|nsB" && S.fail.upB) return { err: "Das Uplink-Kabel zwischen Haupt-Switch und Switch B ist gezogen.", partial: p.slice(0, i) };
+    if (v === "hs" && S.fail.hs) return { err: "Der Haupt-Switch ist ausgefallen.", partial: p.slice(0, i + 1) };
+    if (v === "nsA" && S.fail.nsA) return { err: "Neben-Switch A ist ausgefallen.", partial: p.slice(0, i + 1) };
+    if (v === "nsB" && S.fail.nsB) return { err: "Neben-Switch B ist ausgefallen.", partial: p.slice(0, i + 1) };
+  }
+  return { path: p };
+}
+
+function routePing(src, to, pid) {
+  if (to !== "server" && !S.clients[to]) { pingFail(src, pid, "Unbekanntes Ziel."); return; }
+  if (to === src) { pingFail(src, pid, "Du kannst dich nicht selbst anpingen."); return; }
+  const r = route(src, to);
+  if (r.err) {
+    const n = r.partial ? r.partial.length : 1;
+    if (r.partial && r.partial.length > 1) animAll(r.partial, "fail");
+    setTimeout(() => pingFail(src, pid, r.err), (n - 1) * SEG + 150);
+    return;
+  }
+  animAll(r.path, "ping");
+  const hops = r.path.length - 1;
+  if (to === "server") {
+    setTimeout(() => animAll(r.path.slice().reverse(), "pong"), hops * SEG);
+    deliverPong(src, pid, "server", hops);
+    log("Ping von " + nameOf(src) + " (" + ipOf(src) + ") empfangen – Antwort gesendet.");
+  } else {
+    pendingHost[pid] = { src, to, path: r.path, t0: Date.now() };
+    sendTo(to, { t: "ping", pid, from: src });
+    setTimeout(() => { if (pendingHost[pid]) { delete pendingHost[pid]; pingFail(src, pid, "Keine Antwort vom Ziel."); } }, 5000);
+  }
+}
+function deliverPong(src, pid, from, hops) {
+  if (src === "server") onPong(pid, from, hops); else sendTo(src, { t: "pong", pid, from, hops });
+}
+function pingFail(src, pid, reason) {
+  if (src === "server") onPingFail(pid, reason); else sendTo(src, { t: "pingFail", pid, reason });
+}
+function animAll(path, kind) { broadcast({ t: "anim", path, kind }); animate(path, kind); }
+
+/* Steuerung Lehrkraft */
+document.querySelectorAll("[data-fail]").forEach(cb => cb.addEventListener("change", () => setFail(cb.dataset.fail, cb.checked)));
+function setFail(key, val) {
+  if (role !== "host") return;
+  S.fail[key] = val;
+  const names = { upA: "Uplink-Kabel A", upB: "Uplink-Kabel B", nsA: "Neben-Switch A", nsB: "Neben-Switch B", hs: "Haupt-Switch" };
+  log("Störung: " + names[key] + (val ? (key.startsWith("up") ? " gezogen" : " ausgefallen") : " wieder in Ordnung"), val ? "warn" : "ok");
+  document.querySelector('[data-fail="' + key + '"]').checked = val;
+  pushState();
+}
+$("#chkLock").onchange = e => { S.locked = e.target.checked; log(S.locked ? "Raum gesperrt." : "Raum wieder offen.", "info"); pushState(); };
+$("#btnCopy").onclick = () => {
+  const url = location.origin + location.pathname + "?raum=" + roomCode;
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(
+    () => log("Link kopiert: " + url, "info"),
+    () => log("Link: " + url, "info"));
+};
+$("#btnPingAll").onclick = () => {
+  const ids = Object.keys(conns);
+  if (!ids.length) { log("Noch niemand verbunden.", "warn"); return; }
+  ids.forEach(id => { const hid = rid(); hostPings[hid] = { ts: performance.now() }; if (diag[id]) diag[id].rtt = null; sendTo(id, { t: "hping", hid }); });
+  renderHostTable();
+  setTimeout(() => { for (const id of ids) if (diag[id] && diag[id].rtt === null) diag[id].rtt = "–"; renderHostTable(); }, 4000);
+  log("Diagnose: " + ids.length + " Rechner werden angepingt …", "info");
+};
+function renderHostTable() {
+  if (role !== "host") return;
+  const tb = $("#tblClients"); tb.textContent = "";
+  const ids = Object.keys(S.clients);
+  if (!ids.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.className = "muted"; td.textContent = "Noch niemand verbunden."; return; }
+  ids.sort((a, b) => S.clients[a].name.localeCompare(S.clients[b].name)).forEach(id => {
+    const c = S.clients[id], g = diag[id] || {};
+    const tr = tb.insertRow();
+    [c.name, c.ip || "–", c.sw ? c.sw + "/" + c.port : "–", g.ctype || "…", g.rtt === null || g.rtt === undefined ? "…" : g.rtt].forEach(v => { tr.insertCell().textContent = v; });
+  });
+}
+
+/* =====================================================================
+   SCHÜLER = CLIENT
+   ===================================================================== */
+function joinRoom() {
+  const code = $("#inCode").value.trim(), name = cleanName($("#inName").value);
+  if (!/^\d{4}$/.test(code)) { $("#errJoin").textContent = "Bitte den vierstelligen Raumcode eingeben."; return; }
+  if (!$("#inName").value.trim()) { $("#errJoin").textContent = "Bitte einen Spitznamen eingeben."; return; }
+  if (typeof Peer === "undefined") { $("#errJoin").textContent = "Die Bibliothek PeerJS konnte nicht geladen werden (Internet/Filter prüfen)."; return; }
+  role = "client"; roomCode = code;
+  $("#btnJoin").disabled = true;
+  $("#errJoin").textContent = "Verbinde …";
+  peer = new Peer(undefined, { config: ICE, debug: 1 });
+  let opened = false;
+
+  peer.on("open", () => {
+    chip("#chipSignal", "ok", "Vermittlungsserver");
+    hostConn = peer.connect(PREFIX + code, { metadata: { name }, reliable: true });
+    hostConn.on("open", () => { opened = true; });
+    hostConn.on("data", clientOnData);
+    hostConn.on("close", () => {
+      chip("#chipConn", "bad", "Verbindung verloren");
+      log("Die Verbindung zum Server (Lehrer-Rechner) ist abgebrochen.", "bad");
+      $("#dHost").textContent = "getrennt";
+      hint("Die Verbindung zum Server ist weg. Ohne Server funktioniert das ganze Netzwerk nicht – genau wie bei einer echten LAN-Party. Lade die Seite neu, um wieder beizutreten.");
+    });
+    setTimeout(() => {
+      if (!opened) {
+        $("#errJoin").textContent = "Keine Verbindung zum Lehrer-Rechner. Stimmt der Raumcode? Wenn ja, blockiert evtl. das Schulnetz direkte Verbindungen.";
+        $("#btnJoin").disabled = false; try { peer.destroy(); } catch (e) {}
+      }
+    }, 12000);
+  });
+  peer.on("error", e => {
+    let msg = "Fehler: " + e.type;
+    if (e.type === "peer-unavailable") msg = "Zu diesem Raumcode gibt es kein Netzwerk. Bitte den Code prüfen.";
+    else if (e.type === "network" || e.type === "server-error" || e.type === "socket-error") { msg = "Der Vermittlungsserver ist nicht erreichbar (Schulnetz/Filter?)."; chip("#chipSignal", "bad", "Vermittlungsserver"); }
+    else if (e.type === "webrtc") msg = "Direkte Verbindung fehlgeschlagen (WebRTC wird evtl. blockiert).";
+    if ($("#app").classList.contains("hidden")) { $("#errJoin").textContent = msg; $("#btnJoin").disabled = false; }
+    log(msg, "bad");
+  });
+}
+
+function clientOnData(d) {
+  if (!d || typeof d !== "object") return;
+  switch (d.t) {
+    case "welcome":
+      myId = d.you; showApp();
+      $("#roleShow").textContent = "· angemeldet als " + d.name;
+      $("#pnlClient").classList.remove("hidden"); $("#pnlDiag").classList.remove("hidden");
+      $("#myName").textContent = d.name;
+      chip("#chipConn", "ok", "mit Server verbunden");
+      $("#dSig").textContent = "erreicht ✓"; $("#dHost").textContent = "verbunden ✓";
+      log("Mit dem Server verbunden. Stecke jetzt dein Kabel in einen Switch!", "ok");
+      hint("Stecke dein Netzwerkkabel in <b>Switch A</b> (Team A) oder <b>Switch B</b> (Team B). Dann bekommst du vom DHCP-Server eine IP-Adresse und kannst andere Rechner anpingen.");
+      setTimeout(checkConnType, 1500);
+      break;
+    case "state":
+      S.ports = d.ports; S.fail = d.fail; S.locked = d.locked; S.clients = d.clients || {};
+      render(); fillTargets(); updateMine(); break;
+    case "info": log(String(d.text), d.cls || "info"); break;
+    case "ping":
+      log("Ping von " + nameOf(d.from) + " (" + ipOf(d.from) + ") empfangen – ich antworte.", "info");
+      hostConn.send({ t: "pong", pid: d.pid }); break;
+    case "pong": onPong(d.pid, d.from, d.hops); break;
+    case "pingFail": onPingFail(d.pid, d.reason); break;
+    case "anim": animate(d.path, d.kind); break;
+    case "hping": hostConn.send({ t: "hpong", hid: d.hid }); break;
+  }
+}
+
+function updateMine() {
+  const c = S.clients[myId]; if (!c) return;
+  $("#myIp").textContent = c.ip || "noch keine";
+  $("#myPort").textContent = c.sw ? "Neben-Switch " + c.sw + ", Port " + c.port : "kein Kabel";
+  $("#btnUnplug").disabled = !c.sw;
+}
+$("#btnPlugA").onclick = () => hostConn && hostConn.send({ t: "plug", sw: "A", port: "auto" });
+$("#btnPlugB").onclick = () => hostConn && hostConn.send({ t: "plug", sw: "B", port: "auto" });
+$("#btnUnplug").onclick = () => hostConn && hostConn.send({ t: "unplug" });
+
+async function checkConnType() {
+  const pc = hostConn && hostConn.peerConnection;
+  let txt = "unbekannt";
+  try {
+    const st = await pc.getStats(); let pairId = null, pair = null;
+    st.forEach(r => { if (r.type === "transport" && r.selectedCandidatePairId) pairId = r.selectedCandidatePairId; });
+    st.forEach(r => { if (r.type === "candidate-pair" && ((pairId && r.id === pairId) || (!pairId && r.nominated && r.state === "succeeded"))) pair = r; });
+    const lc = pair && st.get(pair.localCandidateId);
+    const map = { host: "direkt im Schulnetz", srflx: "über Router (STUN)", prflx: "direkt (peer-reflexiv)", relay: "über Relay-Server" };
+    if (lc && lc.candidateType) txt = map[lc.candidateType] || lc.candidateType;
+  } catch (e) {}
+  $("#dType").textContent = txt;
+  if (hostConn && hostConn.open) hostConn.send({ t: "diag", ctype: txt });
+}
+
+/* =====================================================================
+   PING (gemeinsam)
+   ===================================================================== */
+function fillTargets() {
+  const sel = $("#selTarget"), prev = sel.value; sel.textContent = "";
+  const me = role === "host" ? "server" : myId;
+  const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
+  if (role === "client") add("server", "Server (" + SERVER_IP + ")");
+  Object.keys(S.clients).filter(id => id !== me && S.clients[id].ip)
+    .sort((a, b) => S.clients[a].name.localeCompare(S.clients[b].name))
+    .forEach(id => add(id, S.clients[id].name + " (" + S.clients[id].ip + ")"));
+  if (!sel.options.length) add("", "– noch kein Ziel im Netz –");
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+$("#btnPing").onclick = () => {
+  const to = $("#selTarget").value; if (!to) return;
+  const pid = rid();
+  pendingPing[pid] = { ts: performance.now(), to };
+  log("Ping an " + nameOf(to) + " (" + (ipOf(to) || "?") + ") gesendet …");
+  if (role === "host") routePing("server", to, pid);
+  else hostConn.send({ t: "ping", pid, to });
+  setTimeout(() => { if (pendingPing[pid]) { delete pendingPing[pid]; log("Zeitüberschreitung: keine Antwort von " + nameOf(to) + ".", "bad"); } }, 6000);
+};
+function onPong(pid, from, hops) {
+  const p = pendingPing[pid]; if (!p) return;
+  delete pendingPing[pid];
+  const rtt = Math.round(performance.now() - p.ts);
+  const show = () => log("Antwort von " + nameOf(from) + " (" + ipOf(from) + "): " + hops + " Hops im Plan, echte Laufzeit " + rtt + " ms", "ok");
+  setTimeout(show, Math.max(0, hops * 2 * SEG + 50 - rtt));
+}
+function onPingFail(pid, reason) {
+  const p = pendingPing[pid]; if (!p) return;
+  delete pendingPing[pid];
+  log("Ziel nicht erreichbar: " + reason, "bad");
+}
+
+/* =====================================================================
+   ZEICHNEN
+   ===================================================================== */
+function render() {
+  const g = $("#gNet"); g.textContent = ""; NODE = {}; EDGE = {};
+  const cols = 4, rows = Math.ceil(S.ports / cols);
+  const H = 300 + rows * 62 + 10;
+  $("#net").setAttribute("viewBox", "0 0 960 " + H);
+  const F = S.fail, isHost = role === "host";
+  const addEdge = (a, b, pts) => { EDGE[a + ">" + b] = pts; EDGE[b + ">" + a] = pts.slice().reverse(); };
+
+  const cable = (d, broken, onclick, title) => {
+    const grp = el("g", onclick ? { class: "clickable" } : {});
+    grp.appendChild(el("path", { d, fill: "none", stroke: broken ? "#ff5d6c" : "#56608f", "stroke-width": broken ? 2 : 2.2, "stroke-dasharray": broken ? "6 5" : "" }));
+    if (onclick) {
+      const hit = el("path", { d, fill: "none", stroke: "transparent", "stroke-width": 16 });
+      hit.addEventListener("click", onclick); grp.appendChild(hit);
+      grp.appendChild(el("title", {}, title));
+    }
+    g.appendChild(grp);
+  };
+  const box = (cx, cy, w, h, fill, stroke, t1, t2, failed, onclick, title) => {
+    const grp = el("g", onclick ? { class: "clickable" } : {});
+    grp.appendChild(el("rect", { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 8, fill: failed ? "#3a1520" : fill, stroke: failed ? "#ff5d6c" : stroke, "stroke-width": 1.5 }));
+    grp.appendChild(el("text", { x: cx, y: t2 ? cy - 4 : cy + 5, "text-anchor": "middle", fill: "#e8ebf7", "font-size": 14, "font-weight": 600 }, t1));
+    if (t2) grp.appendChild(el("text", { x: cx, y: cy + 13, "text-anchor": "middle", fill: failed ? "#ff9aa4" : "#9aa3c7", "font-size": 11.5 }, failed ? "ausgefallen" : t2));
+    if (onclick) { grp.addEventListener("click", onclick); grp.appendChild(el("title", {}, title)); }
+    g.appendChild(grp);
+  };
+
+  // Kabel oben
+  cable("M480 67 V115", false);
+  addEdge("server", "hs", [[480, 45], [480, 135]]);
+  cable("M380 135 H240 V205", F.upA, isHost ? () => setFail("upA", !F.upA) : null, "Uplink A ziehen/einstecken");
+  addEdge("hs", "nsA", [[480, 135], [240, 135], [240, 225]]);
+  cable("M580 135 H720 V205", F.upB, isHost ? () => setFail("upB", !F.upB) : null, "Uplink B ziehen/einstecken");
+  addEdge("hs", "nsB", [[480, 135], [720, 135], [720, 225]]);
+  g.appendChild(el("text", { x: 300, y: 126, fill: "#7d86ad", "font-size": 11.5, "text-anchor": "middle" }, "Uplink"));
+  g.appendChild(el("text", { x: 660, y: 126, fill: "#7d86ad", "font-size": 11.5, "text-anchor": "middle" }, "Uplink"));
+
+  // Ports und Rechner
+  for (const sw of ["A", "B"]) {
+    const nsx = sw === "A" ? 240 : 720, x0 = sw === "A" ? 30 : 510;
+    for (let p = 1; p <= S.ports; p++) {
+      const col = (p - 1) % cols, row = Math.floor((p - 1) / cols);
+      const left = x0 + col * 105, top = 292 + row * 62, cx = left + 48, cy = top + 23;
+      const id = occupant(sw, p);
+      if (id) {
+        const c = S.clients[id], mine = id === myId;
+        const gx = left - 4;
+        const nsFailed = F["ns" + sw];
+        cable(`M${nsx} 245 V272 H${gx} V${cy} H${left}`, false);
+        addEdge("ns" + sw, id, [[nsx, 225], [nsx, 272], [gx, 272], [gx, cy], [cx, cy]]);
+        const grp = el("g");
+        grp.appendChild(el("rect", { x: left, y: top, width: 96, height: 46, rx: 7, fill: mine ? "#2a2150" : "#1d2239", stroke: mine ? "#a98bff" : (nsFailed ? "#7a3040" : "#3a4470"), "stroke-width": mine ? 2.2 : 1.2 }));
+        grp.appendChild(el("text", { x: cx, y: top + 19, "text-anchor": "middle", fill: "#e8ebf7", "font-size": 12.5, "font-weight": 600 }, c.name));
+        grp.appendChild(el("text", { x: cx, y: top + 35, "text-anchor": "middle", fill: mine ? "#c9b8ff" : "#9aa3c7", "font-size": 11 }, (c.ip || "") + (mine ? " · du" : "")));
+        grp.appendChild(el("title", {}, c.name + " · " + (c.ip || "") + " · Switch " + sw + ", Port " + p));
+        g.appendChild(grp);
+      } else {
+        const canPlug = role === "client";
+        const grp = el("g", canPlug ? { class: "slot" } : {});
+        grp.appendChild(el("rect", { x: left, y: top, width: 96, height: 46, rx: 7, fill: "transparent", stroke: "#323a60", "stroke-dasharray": "4 4" }));
+        grp.appendChild(el("text", { x: cx, y: top + 27, "text-anchor": "middle", fill: "#5d6690", "font-size": 11.5 }, "Port " + p + " frei"));
+        if (canPlug) {
+          grp.addEventListener("click", () => hostConn && hostConn.send({ t: "plug", sw, port: p }));
+          grp.appendChild(el("title", {}, "Kabel hier einstecken"));
+        }
+        g.appendChild(grp);
+      }
+    }
+  }
+
+  // Geräte oben (über den Kabeln zeichnen)
+  box(480, 45, 170, 44, "#1f2a3f", "#ffb547", "Server", SERVER_IP + " · Lehrkraft", false);
+  box(480, 135, 200, 40, "#231f45", "#a98bff", "Haupt-Switch", "", F.hs, isHost ? () => setFail("hs", !F.hs) : null, "Haupt-Switch aus-/einschalten");
+  box(240, 225, 180, 40, "#231f45", "#a98bff", "Neben-Switch A", "Team A", F.nsA, isHost ? () => setFail("nsA", !F.nsA) : null, "Switch A aus-/einschalten");
+  box(720, 225, 180, 40, "#231f45", "#a98bff", "Neben-Switch B", "Team B", F.nsB, isHost ? () => setFail("nsB", !F.nsB) : null, "Switch B aus-/einschalten");
+  NODE = { server: [480, 45], hs: [480, 135], nsA: [240, 225], nsB: [720, 225] };
+}
+
+/* Paket-Animation entlang der Kabel */
+function animate(path, kind) {
+  if (!Array.isArray(path) || path.length < 2) return;
+  const segs = [];
+  for (let i = 1; i < path.length; i++) { const pts = EDGE[path[i - 1] + ">" + path[i]]; if (!pts) return; segs.push(pts); }
+  const color = kind === "pong" ? "#3ddc97" : kind === "fail" ? "#ff5d6c" : "#3cc8ff";
+  const dot = el("circle", { r: 7, fill: color, stroke: "#0e1120", "stroke-width": 2 });
+  $("#gPkt").appendChild(dot);
+  const lens = segs.map(pts => { const L = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(l); tot += l; } return { L, tot }; });
+  const t0 = performance.now(), total = segs.length * SEG;
+  function at(si, f) {
+    const pts = segs[si], { L, tot } = lens[si]; let d = f * tot;
+    for (let i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { const k = L[i] ? Math.min(1, d / L[i]) : 1; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k]; } d -= L[i]; }
+    return pts[pts.length - 1];
+  }
+  function step(now) {
+    const t = Math.max(0, Math.min(total, now - t0)), si = Math.min(segs.length - 1, Math.floor(t / SEG));
+    const f = t >= total ? 1 : (t - si * SEG) / SEG;
+    const [x, y] = at(si, f); dot.setAttribute("cx", x); dot.setAttribute("cy", y);
+    if (t < total) requestAnimationFrame(step);
+    else if (kind === "fail") {
+      const X = el("text", { x, y: y + 6, "text-anchor": "middle", fill: "#ff5d6c", "font-size": 22, "font-weight": 700 }, "✕");
+      $("#gPkt").appendChild(X); dot.remove();
+      setTimeout(() => X.remove(), 1400);
+    } else setTimeout(() => dot.remove(), 120);
+  }
+  requestAnimationFrame(step);
+}
+
+render();
+</script>
+</body>
+</html>
