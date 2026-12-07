@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LAN-Party-Netz · Verbindungstest</title>
+<title>LAN-Party-Netz · Quiz-Duell</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   :root{
@@ -25,10 +25,11 @@
   h2{font-size:16px;margin:0 0 10px;font-weight:600}
   h3{font-size:13px;margin:16px 0 8px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
   p{margin:0 0 10px}
-  .muted{color:var(--muted)}
+  .muted{color:var(--muted)} .small{font-size:12.5px}
   label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
-  input,select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0f1326;color:var(--text);font-size:15px}
-  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+  input,select,textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0f1326;color:var(--text);font-size:15px}
+  textarea{font:12.5px/1.45 ui-monospace,Consolas,monospace;min-height:200px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0}
   button{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:14px;cursor:pointer}
   button:hover{border-color:var(--accent)}
   button.primary{background:var(--accent);border-color:var(--accent);color:#04202c;font-weight:600}
@@ -45,33 +46,69 @@
   .app{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px}
   .topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
   .code{font-size:26px;font-weight:700;letter-spacing:5px;color:var(--accent);padding:2px 12px;border:1px dashed var(--accent);border-radius:8px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tab{border-radius:999px;padding:7px 16px}
+  .tab.active{background:var(--accent);border-color:var(--accent);color:#04202c;font-weight:600}
   svg{width:100%;height:auto;display:block}
   .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
   .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c)}
   aside .card{margin-bottom:14px}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
   .kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500}
-  .log{height:220px;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#0b0e1a;border:1px solid var(--line);border-radius:8px;padding:8px}
+  .log{height:200px;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#0b0e1a;border:1px solid var(--line);border-radius:8px;padding:8px}
   .log div{padding:2px 0;border-bottom:1px solid #151a30}
   .log .ok{color:var(--green)} .log .bad{color:var(--red)} .log .info{color:var(--accent)} .log .warn{color:var(--amber)}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
   th{color:var(--muted);font-weight:500}
-  .toggle{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;cursor:pointer}
+  .toggle{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;cursor:pointer;margin:0;color:var(--text)}
   .toggle input{width:auto}
   .hint{background:#11223a;border:1px solid #1f4c74;color:#cfe9ff;border-radius:8px;padding:10px 12px;font-size:13.5px;margin-top:12px}
   .hidden{display:none !important}
   .slot{cursor:pointer}
   .slot:hover rect{stroke:var(--accent)}
   .clickable{cursor:pointer}
-  @media (max-width:1000px){.app{grid-template-columns:1fr}.start{grid-template-columns:1fr}}
+  details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:14px}
+  /* Spiel */
+  .gtop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .gnum{color:var(--muted);font-size:14px}
+  .timer{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;min-width:60px;text-align:right}
+  .bar{height:6px;background:#0f1326;border-radius:3px;margin:10px 0 14px;overflow:hidden}
+  .bar div{height:100%;width:0;background:var(--accent);transition:width .2s linear}
+  .banner{border-radius:10px;padding:12px 14px;font-size:15px;margin-bottom:14px;border:1px solid var(--line);background:var(--card2)}
+  .banner.bad{background:#3a1520;border-color:#7a3040;color:#ffd0d5}
+  .banner.ok{background:#11352a;border-color:#1f6b50;color:#c9f7e2}
+  .banner.turn{background:#2a2150;border-color:#a98bff;color:#e9e1ff}
+  .banner.wait{background:#3a2c12;border-color:#7a5a1f;color:#ffe3b3}
+  .question{font-size:22px;font-weight:600;line-height:1.35;min-height:60px;margin:4px 0 16px}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .opt{text-align:left;padding:14px 16px;font-size:16px;border-radius:10px;display:flex;gap:12px;align-items:center;background:var(--card2)}
+  .opt b{display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;background:#0f1326;flex:none;font-size:14px}
+  .opt.right{background:#11352a;border-color:var(--green)}
+  .opt.wrong{background:#3a1520;border-color:var(--red);text-decoration:line-through}
+  .opt.mine:not(:disabled){border-color:var(--violet);box-shadow:0 0 0 2px #a98bff55}
+  .opt:disabled{cursor:default;opacity:1}
+  .buzzwrap{display:flex;align-items:center;gap:16px;margin:18px 0 6px}
+  .buzz{width:150px;height:150px;border-radius:50%;font-size:26px;font-weight:800;letter-spacing:1px;background:#e2364b;border:6px solid #ff8a97;color:#fff;box-shadow:0 8px 0 #8a1c2a;flex:none;transition:transform .05s}
+  .buzz:active:not(:disabled){transform:translateY(4px);box-shadow:0 4px 0 #8a1c2a}
+  .buzz:disabled{background:#3b3f57;border-color:#545a7a;box-shadow:0 8px 0 #23263a;color:#9aa3c7;font-size:17px}
+  .gstatus{color:var(--muted);font-size:14px}
+  .gcols{display:grid;grid-template-columns:1fr 1.2fr;gap:18px;margin-top:10px}
+  .teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .team{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;background:var(--card2)}
+  .team .pts{font-size:30px;font-weight:800}
+  .rank{margin:0;padding-left:22px;font-size:14px}
+  .rank li{padding:3px 0;border-bottom:1px solid var(--line)}
+  .rank li span{float:right;font-weight:700}
+  .rank li.me{color:#d9ccff}
+  @media (max-width:1000px){.app,.gcols{grid-template-columns:1fr}.start{grid-template-columns:1fr}.opts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header>
   <div>
     <h1>LAN-Party-Netz</h1>
-    <div class="sub">Wirtschaftsinformatik 9 · Verbindungstest (Prototyp)</div>
+    <div class="sub">Wirtschaftsinformatik 9 · Netzwerk & Quiz-Duell</div>
   </div>
   <div class="spacer"></div>
   <span class="chip wait" id="chipSignal"><span class="dot"></span>Vermittlungsserver</span>
@@ -119,20 +156,93 @@
       <button id="btnLeave" class="danger">Verlassen</button>
     </div>
     <div class="app">
-      <div class="card">
-        <svg id="net" viewBox="0 0 960 560" role="img" aria-label="Netzwerkplan mit Server, Haupt-Switch und zwei Neben-Switches">
-          <g id="gNet"></g><g id="gPkt"></g>
-        </svg>
-        <div class="legend">
-          <span style="--c:var(--accent)">Ping (Anfrage)</span>
-          <span style="--c:var(--green)">Antwort</span>
-          <span style="--c:var(--red)">Paket verloren</span>
-          <span style="--c:var(--violet)">dein Rechner</span>
+      <div>
+        <div class="tabs">
+          <button class="tab active" data-view="net">Netzwerkplan</button>
+          <button class="tab" data-view="game">Quiz-Duell</button>
         </div>
-        <div class="hint" id="hint"></div>
+
+        <!-- Netzwerkplan -->
+        <div class="card" id="viewNet">
+          <svg id="net" viewBox="0 0 960 560" role="img" aria-label="Netzwerkplan mit Server, Haupt-Switch und zwei Neben-Switches">
+            <g id="gNet"></g><g id="gPkt"></g>
+          </svg>
+          <div class="legend">
+            <span style="--c:var(--accent)">Ping (Anfrage)</span>
+            <span style="--c:var(--green)">Antwort</span>
+            <span style="--c:var(--amber)">Buzz</span>
+            <span style="--c:var(--red)">Paket verloren</span>
+            <span style="--c:var(--violet)">dein Rechner</span>
+          </div>
+          <div class="hint" id="hint"></div>
+        </div>
+
+        <!-- Quiz-Duell -->
+        <div class="card hidden" id="viewGame">
+          <div class="gtop">
+            <span class="chip" id="gMode">Quiz-Duell</span>
+            <span class="gnum" id="gNum"></span>
+            <div style="flex:1"></div>
+            <span class="timer" id="gTimer"></span>
+          </div>
+          <div class="bar"><div id="gBar"></div></div>
+          <div class="banner hidden" id="gBanner"></div>
+          <div class="question" id="gQuestion">Warte, bis die Lehrkraft ein Spiel startet …</div>
+          <div class="opts" id="gOpts"></div>
+          <div class="buzzwrap" id="buzzWrap">
+            <button class="buzz" id="btnBuzz" disabled>BUZZ!</button>
+            <div class="gstatus" id="gStatus">Sobald der Buzzer frei ist: drücken (oder Leertaste). Wer zuerst beim Server ankommt, darf antworten.</div>
+          </div>
+          <div class="gcols">
+            <div>
+              <h3>Punktestand</h3>
+              <div class="teams hidden" id="gTeams"></div>
+              <ol class="rank" id="gRank"></ol>
+            </div>
+            <div>
+              <h3>Buzzer-Auswertung</h3>
+              <table>
+                <thead><tr><th>#</th><th>Name</th><th>Switch</th><th>Ankunft beim Server</th></tr></thead>
+                <tbody id="gBuzzes"></tbody>
+              </table>
+              <p class="muted small" style="margin-top:6px">Zeit ab Freigabe des Buzzers bis zur Ankunft beim Server. Sie enthält Reaktionszeit und Laufzeit im Netz.</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <aside>
+        <!-- Spielsteuerung Lehrkraft -->
+        <div class="card hidden" id="pnlGame">
+          <h2>Quiz-Duell steuern</h2>
+          <label for="selMode">Spielmodus</label>
+          <select id="selMode">
+            <option value="teams">Team A gegen Team B</option>
+            <option value="ffa">Jeder gegen jeden</option>
+            <option value="duel">1:1-Duell</option>
+          </select>
+          <div id="duelPick" class="hidden">
+            <label for="selP1">Spieler 1</label><select id="selP1"></select>
+            <label for="selP2">Spieler 2</label><select id="selP2"></select>
+          </div>
+          <label for="selCount">Anzahl Fragen</label>
+          <select id="selCount"><option>5</option><option selected>10</option><option>15</option><option value="999">alle</option></select>
+          <div class="row" style="margin-top:12px"><button class="primary" id="btnGameStart">Spiel starten</button></div>
+          <div class="row" style="margin-top:8px"><button id="btnNext" disabled>Nächste Frage</button><button id="btnGameEnd" class="danger" disabled>Beenden</button></div>
+          <h3>Netzwerk spielt mit</h3>
+          <label class="toggle"><input type="checkbox" data-fail="upA"> Uplink zu Switch A ziehen</label>
+          <label class="toggle"><input type="checkbox" data-fail="upB"> Uplink zu Switch B ziehen</label>
+          <label class="toggle"><input type="checkbox" data-fail="lagA"> Switch A überlastet (+300 ms)</label>
+          <label class="toggle"><input type="checkbox" data-fail="lagB"> Switch B überlastet (+300 ms)</label>
+          <details>
+            <summary>Fragen bearbeiten (<span id="bankCount">0</span> Fragen)</summary>
+            <p class="muted small" style="margin-top:8px">Eine Frage pro Zeile: <code>Frage | richtige Antwort | falsch | falsch | falsch</code>. Zeilen mit # werden ignoriert. Die Reihenfolge der Antworten wird gemischt.</p>
+            <textarea id="txtBank" spellcheck="false"></textarea>
+            <div class="row" style="margin-top:8px"><button id="btnBankSave">Übernehmen</button><button id="btnBankReset">Standardfragen</button></div>
+            <div class="small" id="bankMsg" style="margin-top:6px"></div>
+          </details>
+        </div>
+
         <!-- Schüler-Panel -->
         <div class="card hidden" id="pnlClient">
           <h2>Mein Rechner</h2>
@@ -154,22 +264,22 @@
         <div class="card">
           <h2>Ping senden</h2>
           <p class="muted" style="font-size:13px">Ein Ping prüft, ob ein anderer Rechner erreichbar ist, und misst die Laufzeit.</p>
-          <div class="row">
-            <select id="selTarget"></select>
-          </div>
+          <div class="row"><select id="selTarget"></select></div>
           <div class="row" style="margin-top:8px"><button class="primary" id="btnPing">Ping senden</button></div>
         </div>
 
         <!-- Lehrer-Panel -->
         <div class="card hidden" id="pnlHost">
-          <h2>Steuerung (Lehrkraft)</h2>
+          <h2>Netzwerk steuern</h2>
           <h3>Störungen simulieren</h3>
           <label class="toggle"><input type="checkbox" data-fail="upA"> Uplink-Kabel zu Switch A ziehen</label>
           <label class="toggle"><input type="checkbox" data-fail="upB"> Uplink-Kabel zu Switch B ziehen</label>
           <label class="toggle"><input type="checkbox" data-fail="nsA"> Neben-Switch A fällt aus</label>
           <label class="toggle"><input type="checkbox" data-fail="nsB"> Neben-Switch B fällt aus</label>
           <label class="toggle"><input type="checkbox" data-fail="hs"> Haupt-Switch fällt aus</label>
-          <p class="muted" style="font-size:12.5px">Auch per Klick auf Kabel oder Switch im Plan.</p>
+          <label class="toggle"><input type="checkbox" data-fail="lagA"> Switch A überlastet (+300 ms)</label>
+          <label class="toggle"><input type="checkbox" data-fail="lagB"> Switch B überlastet (+300 ms)</label>
+          <p class="muted" style="font-size:12.5px">Kabel und Switches lassen sich auch im Plan anklicken.</p>
           <h3>Raum</h3>
           <label class="toggle"><input type="checkbox" id="chkLock"> Raum sperren (keine neuen Teilnehmer)</label>
           <h3>Diagnose: echte Verbindungen</h3>
@@ -211,12 +321,14 @@ const ICE = { iceServers: [
 ]};
 const SERVER_IP = "192.168.1.1";
 const SEG = 380;                                // ms Animation pro Hop
+const LAG_MS = 300;                             // Verzögerung eines überlasteten Switches
+const COUNT_MS = 3000, OPEN_MS = 20000, ANSWER_MS = 10000, POINTS = 10;
 
 const $ = s => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
 
 let role = null, peer = null, myId = null, roomCode = null, hostConn = null;
-let S = { ports: 16, clients: {}, fail: { upA:false, upB:false, hs:false, nsA:false, nsB:false }, locked:false };
+let S = { ports: 16, clients: {}, fail: { upA:false, upB:false, hs:false, nsA:false, nsB:false, lagA:false, lagB:false }, locked:false };
 const conns = {};          // Host: Peer-ID -> DataConnection
 const diag = {};           // Host: Peer-ID -> {ctype, rtt}
 const pendingHost = {};    // Host: weitergeleitete Pings
@@ -226,12 +338,14 @@ let NODE = {}, EDGE = {};  // Layout für Animation
 
 /* ---------- Hilfsfunktionen ---------- */
 const rid = () => Math.random().toString(36).slice(2, 10);
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function el(tag, attrs = {}, text) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
   if (text !== undefined) e.textContent = text;
   return e;
 }
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function cleanName(n) {
   n = String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 14);
   return n || "Gast";
@@ -241,26 +355,18 @@ function log(text, cls = "") {
   d.className = cls;
   d.textContent = new Date().toLocaleTimeString("de-DE") + "  " + text;
   const L = $("#log"); L.appendChild(d);
-  while (L.children.length > 120) L.removeChild(L.firstChild);
+  while (L.children.length > 150) L.removeChild(L.firstChild);
   L.scrollTop = L.scrollHeight;
 }
-function chip(id, state, text) {
-  const c = $(id); c.className = "chip " + state; c.lastChild.textContent = text;
-}
-function nameOf(id) {
-  if (id === "server") return "Server";
-  return S.clients[id] ? S.clients[id].name : "unbekannt";
-}
-function ipOf(id) {
-  if (id === "server") return SERVER_IP;
-  return S.clients[id] && S.clients[id].ip;
-}
+function chip(id, state, text) { const c = $(id); c.className = "chip " + state; c.lastChild.textContent = text; }
+function nameOf(id) { if (id === "server") return "Server"; return S.clients[id] ? S.clients[id].name : "unbekannt"; }
+function ipOf(id) { if (id === "server") return SERVER_IP; return S.clients[id] && S.clients[id].ip; }
 function hint(html) { $("#hint").innerHTML = html; }
 
 /* ---------- Startseite ---------- */
 const params = new URLSearchParams(location.search);
 if (params.get("raum")) $("#inCode").value = params.get("raum").replace(/\D/g, "").slice(0, 4);
-$("#btnHost").onclick = startHost;
+$("#btnHost").onclick = () => startHost();
 $("#btnJoin").onclick = joinRoom;
 $("#inName").addEventListener("keydown", e => { if (e.key === "Enter") joinRoom(); });
 $("#inCode").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, ""); $("#errJoin").textContent = ""; });
@@ -270,6 +376,12 @@ function showApp() {
   $("#start").classList.add("hidden");
   $("#app").classList.remove("hidden");
   $("#codeShow").textContent = roomCode;
+}
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => showView(t.dataset.view));
+function showView(v) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === v));
+  $("#viewNet").classList.toggle("hidden", v !== "net");
+  $("#viewGame").classList.toggle("hidden", v !== "game");
 }
 
 /* =====================================================================
@@ -290,10 +402,13 @@ function startHost(attempt = 0) {
     showApp();
     $("#roleShow").textContent = "· Du bist der Server (" + SERVER_IP + ")";
     $("#pnlHost").classList.remove("hidden");
+    $("#pnlGame").classList.remove("hidden");
     $("#btnCopy").classList.remove("hidden");
+    $("#buzzWrap").classList.add("hidden");
     hint("Schreib den Raumcode <b>" + roomCode + "</b> an die Tafel. Die Schülerinnen und Schüler öffnen dieselbe Seite, geben den Code ein und stecken ihr Kabel in Switch A oder B.");
     log("Netzwerk gestartet. Raumcode " + roomCode, "info");
-    render(); fillTargets();
+    initBankEditor();
+    render(); fillTargets(); fillDuel(); renderGame(gamePublic("server"));
   });
   peer.on("error", e => {
     if (e.type === "unavailable-id" && attempt < 5) { peer.destroy(); startHost(attempt + 1); return; }
@@ -336,7 +451,10 @@ function removeClient(id) {
 function sendTo(id, msg) { const c = conns[id]; if (c && c.open) c.send(msg); }
 function broadcast(msg) { for (const id in conns) sendTo(id, msg); }
 function publicState() { return { t: "state", ports: S.ports, fail: S.fail, locked: S.locked, clients: S.clients }; }
-function pushState() { broadcast(publicState()); render(); fillTargets(); renderHostTable(); }
+function pushState() {
+  broadcast(publicState()); render(); fillTargets(); renderHostTable(); fillDuel();
+  if (G.phase !== "idle") pushGame();
+}
 
 function occupant(sw, port) {
   for (const id in S.clients) { const c = S.clients[id]; if (c.sw === sw && c.port === port) return id; }
@@ -377,20 +495,23 @@ function hostOnData(id, d) {
       const p = pendingHost[d.pid];
       if (!p || p.to !== id) return;
       delete pendingHost[d.pid];
+      const lag = lagOf(p.path);
       const wait = Math.max(0, (p.path.length - 1) * SEG - (Date.now() - p.t0));
       setTimeout(() => animAll(p.path.slice().reverse(), "pong"), wait);
-      deliverPong(p.src, d.pid, id, p.path.length - 1);
+      setTimeout(() => deliverPong(p.src, d.pid, id, p.path.length - 1), lag);
       break;
     }
     case "hpong": {
-      const h = hostPings[d.hid]; if (!h) return;
+      const hp = hostPings[d.hid]; if (!hp) return;
       delete hostPings[d.hid];
-      if (diag[id]) diag[id].rtt = Math.round(performance.now() - h.ts);
+      if (diag[id]) diag[id].rtt = Math.round(performance.now() - hp.ts);
       renderHostTable(); break;
     }
     case "diag":
       if (diag[id]) { diag[id].ctype = String(d.ctype).slice(0, 40); renderHostTable(); }
       break;
+    case "buzz": onBuzz(id); break;
+    case "answer": onAnswer(id, parseInt(d.idx, 10)); break;
   }
 }
 
@@ -401,7 +522,7 @@ function attach(id) {
 }
 function route(a, b) {
   const sa = attach(a), sb = attach(b);
-  if (!sa) return { err: "Der Absender ist an keinen Switch angeschlossen." };
+  if (!sa) return { err: a === "server" ? "Der Server ist nicht angeschlossen." : "Der Absender ist an keinen Switch angeschlossen." };
   if (!sb) return { err: "Das Ziel ist an keinen Switch angeschlossen." };
   const p = [a];
   if (sa === sb && sa !== "H") p.push("ns" + sa);
@@ -417,6 +538,13 @@ function route(a, b) {
   }
   return { path: p };
 }
+/* Zusätzliche Verzögerung durch überlastete Switches auf dem Weg */
+function lagOf(path) {
+  let l = 0;
+  if (path.includes("nsA") && S.fail.lagA) l += LAG_MS;
+  if (path.includes("nsB") && S.fail.lagB) l += LAG_MS;
+  return l;
+}
 
 function routePing(src, to, pid) {
   if (to !== "server" && !S.clients[to]) { pingFail(src, pid, "Unbekanntes Ziel."); return; }
@@ -429,15 +557,17 @@ function routePing(src, to, pid) {
     return;
   }
   animAll(r.path, "ping");
-  const hops = r.path.length - 1;
+  const hops = r.path.length - 1, lag = lagOf(r.path);
   if (to === "server") {
     setTimeout(() => animAll(r.path.slice().reverse(), "pong"), hops * SEG);
-    deliverPong(src, pid, "server", hops);
+    setTimeout(() => deliverPong(src, pid, "server", hops), 2 * lag);
     log("Ping von " + nameOf(src) + " (" + ipOf(src) + ") empfangen – Antwort gesendet.");
   } else {
-    pendingHost[pid] = { src, to, path: r.path, t0: Date.now() };
-    sendTo(to, { t: "ping", pid, from: src });
-    setTimeout(() => { if (pendingHost[pid]) { delete pendingHost[pid]; pingFail(src, pid, "Keine Antwort vom Ziel."); } }, 5000);
+    setTimeout(() => {
+      pendingHost[pid] = { src, to, path: r.path, t0: Date.now() };
+      sendTo(to, { t: "ping", pid, from: src });
+      setTimeout(() => { if (pendingHost[pid]) { delete pendingHost[pid]; pingFail(src, pid, "Keine Antwort vom Ziel."); } }, 5000);
+    }, lag);
   }
 }
 function deliverPong(src, pid, from, hops) {
@@ -449,13 +579,16 @@ function pingFail(src, pid, reason) {
 function animAll(path, kind) { broadcast({ t: "anim", path, kind }); animate(path, kind); }
 
 /* Steuerung Lehrkraft */
+const FAIL_NAMES = { upA: "Uplink-Kabel A", upB: "Uplink-Kabel B", nsA: "Neben-Switch A", nsB: "Neben-Switch B", hs: "Haupt-Switch", lagA: "Neben-Switch A", lagB: "Neben-Switch B" };
 document.querySelectorAll("[data-fail]").forEach(cb => cb.addEventListener("change", () => setFail(cb.dataset.fail, cb.checked)));
 function setFail(key, val) {
   if (role !== "host") return;
   S.fail[key] = val;
-  const names = { upA: "Uplink-Kabel A", upB: "Uplink-Kabel B", nsA: "Neben-Switch A", nsB: "Neben-Switch B", hs: "Haupt-Switch" };
-  log("Störung: " + names[key] + (val ? (key.startsWith("up") ? " gezogen" : " ausgefallen") : " wieder in Ordnung"), val ? "warn" : "ok");
-  document.querySelector('[data-fail="' + key + '"]').checked = val;
+  const what = key.startsWith("up") ? (val ? " gezogen" : " wieder eingesteckt")
+            : key.startsWith("lag") ? (val ? " überlastet (+" + LAG_MS + " ms)" : " nicht mehr überlastet")
+            : (val ? " ausgefallen" : " wieder in Ordnung");
+  log("Störung: " + FAIL_NAMES[key] + what, val ? "warn" : "ok");
+  document.querySelectorAll('[data-fail="' + key + '"]').forEach(cb => cb.checked = val);
   pushState();
 }
 $("#chkLock").onchange = e => { S.locked = e.target.checked; log(S.locked ? "Raum gesperrt." : "Raum wieder offen.", "info"); pushState(); };
@@ -486,6 +619,352 @@ function renderHostTable() {
 }
 
 /* =====================================================================
+   QUIZ-DUELL (Spiellogik läuft nur auf dem Server = Lehrer-Browser)
+   ===================================================================== */
+const BANK_DEFAULT = `# Fragen zu LB 1 · Informationstechnologie im Unternehmen
+# Format: Frage | richtige Antwort | falsch | falsch | falsch
+Wofür steht das EVA-Prinzip? | Eingabe – Verarbeitung – Ausgabe | Erfassen – Verteilen – Abspeichern | Eingabe – Vernetzung – Ausgabe | Einlesen – Verschlüsseln – Archivieren
+Welches Gerät ist ein Eingabegerät? | Tastatur | Monitor | Drucker | Lautsprecher
+Welches Gerät ist ein Ausgabegerät? | Beamer | Maus | Scanner | Mikrofon
+Welche Komponente führt die Berechnungen eines Computers aus? | Prozessor (CPU) | Festplatte | Netzteil | Netzwerkkarte
+Welcher Speicher verliert beim Ausschalten seine Daten? | Arbeitsspeicher (RAM) | SSD | Festplatte (HDD) | USB-Stick
+Bei einem Spiel ruckelt die Grafik. Welche Komponente ist am ehesten schuld? | Grafikkarte | Netzteil | Soundkarte | Tastatur
+Was ist ein Betriebssystem? | Grundsoftware, die Hardware und Programme verwaltet | ein Textverarbeitungsprogramm | ein Teil des Prozessors | ein Kabel zum Router
+Welches Programm ist Anwendungssoftware? | Tabellenkalkulation | Windows | Linux | macOS
+Wie viele verschiedene Werte kann ein Bit annehmen? | 2 | 8 | 10 | 256
+Wie viele Bit hat ein Byte? | 8 | 2 | 10 | 16
+Welche Dezimalzahl entspricht der Binärzahl 1010? | 10 | 5 | 12 | 9
+Wie lautet die Dezimalzahl 7 im Binärsystem? | 111 | 101 | 110 | 1000
+Wie viele verschiedene Zahlen lassen sich mit 8 Bit darstellen? | 256 | 255 | 128 | 512
+Wer fordert beim Client-Server-Prinzip einen Dienst an? | der Client | der Server | der Switch | das Kabel
+Wer ist bei unserer LAN-Party der Server? | der Rechner der Lehrkraft | Neben-Switch A | jeder Schülerrechner | das Uplink-Kabel
+Wozu dient ein Switch? | Er leitet Daten gezielt an den richtigen Anschluss weiter | Er verbindet das Netz mit dem Internet | Er vergibt IP-Adressen | Er speichert Webseiten
+Welches Gerät verbindet das lokale Netz mit dem Internet? | Router | Switch | Monitor | Netzteil
+Was ist eine IP-Adresse? | die Adresse eines Geräts im Netzwerk | der Name einer Webseite | die Seriennummer des Prozessors | das WLAN-Passwort
+Was macht ein DHCP-Server? | Er vergibt automatisch IP-Adressen | Er übersetzt Namen in IP-Adressen | Er liefert Webseiten aus | Er schützt vor Viren
+Was macht ein DNS-Server? | Er übersetzt Namen (URLs) in IP-Adressen | Er vergibt IP-Adressen | Er verbindet Kabel | Er speichert Spielstände
+Wofür steht LAN? | Local Area Network | Large Access Node | Linked Application Network | Local Access Number
+Bei welcher Topologie hängen alle Rechner an einem zentralen Verteiler? | Stern | Bus | Ring | vollvermascht
+Unser Netz (Haupt-Switch mit zwei Neben-Switches) ist eine … | Baum- bzw. erweiterte Sterntopologie | Bustopologie | Ringtopologie | vollvermaschte Topologie
+Was passiert im Sternnetz, wenn der zentrale Switch ausfällt? | Kein Rechner erreicht mehr einen anderen | Nur ein Rechner fällt aus | Die Daten nehmen einen anderen Weg | Das Netz wird schneller
+Welche Topologie ist am ausfallsichersten? | vollvermascht | Bus | Stern | Ring
+Wie viele Leitungen braucht ein vollvermaschtes Netz mit 4 Rechnern? | 6 | 4 | 8 | 12
+Was ist ein Nachteil des Busnetzes? | Ein Kabelbruch legt das ganze Netz lahm | Es ist sehr teuer | Es braucht viele Switches | Es passen nur zwei Rechner hinein
+Das Uplink-Kabel zu Switch A wird gezogen. Wer erreicht den Server nicht mehr? | alle Rechner an Switch A | alle Rechner an Switch B | beide Teams | niemand
+Welcher Dateiname für einen Spielstand ist am sinnvollsten? | 2026-12-11_LAN-Party_Spielstand.sav | neu.sav | Spielstand final final2.sav | asdf.sav
+Warum stellt man ein Datum im Format JJJJ-MM-TT an den Anfang eines Dateinamens? | Die Dateien werden automatisch zeitlich richtig sortiert | Die Dateien werden kleiner | Das Betriebssystem verlangt es | Die Dateien laden schneller
+Ein Spieler hat einen hohen Ping. Was bedeutet das? | Seine Datenpakete brauchen lange zum Server und zurück | Sein Rechner hat viel Speicher | Er hat besonders schnell gebuzzert | Seine IP-Adresse ist ungültig`;
+const BANK_KEY = "lanparty-fragen";
+let BANK = [];
+function parseBank(txt) {
+  return String(txt).split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"))
+    .map(l => l.split("|").map(s => s.trim()))
+    .filter(a => a.length >= 3 && a.every(Boolean))
+    .map(a => ({ text: a[0].slice(0, 300), right: a[1].slice(0, 120), wrong: a.slice(2, 5).map(s => s.slice(0, 120)) }));
+}
+function initBankEditor() {
+  let txt = null; try { txt = localStorage.getItem(BANK_KEY); } catch (e) {}
+  if (!txt || !parseBank(txt).length) txt = BANK_DEFAULT;
+  $("#txtBank").value = txt; BANK = parseBank(txt); $("#bankCount").textContent = BANK.length;
+}
+$("#btnBankSave").onclick = () => {
+  const qs = parseBank($("#txtBank").value);
+  if (!qs.length) { $("#bankMsg").textContent = "Keine gültige Frage gefunden – bitte das Format prüfen."; $("#bankMsg").style.color = "var(--red)"; return; }
+  BANK = qs; $("#bankCount").textContent = BANK.length;
+  try { localStorage.setItem(BANK_KEY, $("#txtBank").value); } catch (e) {}
+  $("#bankMsg").style.color = "var(--green)"; $("#bankMsg").textContent = BANK.length + " Fragen übernommen (in diesem Browser gespeichert).";
+};
+$("#btnBankReset").onclick = () => {
+  if (!confirm("Eigene Fragen durch die Standardfragen ersetzen?")) return;
+  $("#txtBank").value = BANK_DEFAULT; BANK = parseBank(BANK_DEFAULT); $("#bankCount").textContent = BANK.length;
+  try { localStorage.removeItem(BANK_KEY); } catch (e) {}
+  $("#bankMsg").style.color = "var(--muted)"; $("#bankMsg").textContent = "Standardfragen wiederhergestellt.";
+};
+
+let G = { phase: "idle" };
+let GT = {};
+function clearTimers() { for (const k in GT) clearTimeout(GT[k]); GT = {}; }
+
+$("#selMode").onchange = () => $("#duelPick").classList.toggle("hidden", $("#selMode").value !== "duel");
+function fillDuel() {
+  if (role !== "host") return;
+  for (const sel of [$("#selP1"), $("#selP2")]) {
+    const prev = sel.value; sel.textContent = "";
+    const ids = Object.keys(S.clients).filter(id => S.clients[id].sw).sort((a, b) => S.clients[a].name.localeCompare(S.clients[b].name));
+    if (!ids.length) { const o = h("option", "", "– niemand angeschlossen –"); o.value = ""; sel.appendChild(o); }
+    ids.forEach(id => { const o = h("option", "", S.clients[id].name + " (Switch " + S.clients[id].sw + ")"); o.value = id; sel.appendChild(o); });
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  }
+  if ($("#selP1").value && $("#selP1").value === $("#selP2").value && $("#selP2").options.length > 1) $("#selP2").selectedIndex = 1;
+}
+
+$("#btnGameStart").onclick = startGame;
+$("#btnNext").onclick = () => { if (G.phase === "reveal") nextQuestion(); };
+$("#btnGameEnd").onclick = () => { if (confirm("Spiel beenden?")) { clearTimers(); if (G.phase !== "end" && G.qs) endGame(); else { G = { phase: "idle" }; pushGame(); } } };
+
+function startGame() {
+  const mode = $("#selMode").value;
+  let duel = null;
+  if (mode === "duel") {
+    const p1 = $("#selP1").value, p2 = $("#selP2").value;
+    if (!p1 || !p2 || p1 === p2) { log("Für ein 1:1-Duell zwei verschiedene angeschlossene Spieler auswählen.", "warn"); return; }
+    duel = [p1, p2];
+  }
+  if (!BANK.length) { log("Keine Fragen vorhanden.", "bad"); return; }
+  const n = Math.min(+$("#selCount").value, BANK.length);
+  const qs = shuffle(BANK.slice()).slice(0, n).map(q => {
+    const opts = shuffle([q.right, ...q.wrong]);
+    return { text: q.text, opts, correct: opts.indexOf(q.right) };
+  });
+  clearTimers();
+  G = { phase: "idle", mode, duel, qs, qi: -1, scores: {}, names: {}, sws: {}, answerer: null, queue: [], tried: new Set(), pend: new Set(), wrong: [], buzzes: [], result: null };
+  const modeName = { teams: "Team A gegen Team B", ffa: "Jeder gegen jeden", duel: "1:1-Duell" }[mode];
+  log("Quiz-Duell gestartet: " + modeName + ", " + n + " Fragen.", "info");
+  broadcast({ t: "info", text: "Das Quiz-Duell beginnt: " + modeName + "!", cls: "info" });
+  showView("game");
+  nextQuestion();
+}
+function eligible(id) {
+  const c = S.clients[id]; if (!c || !c.sw) return false;
+  return G.mode === "duel" ? G.duel.includes(id) : true;
+}
+function teamKey(id) {
+  const c = S.clients[id];
+  return G.mode === "teams" ? "T" + (c ? c.sw : G.sws[id]) : id;
+}
+function ensureScore(id) {
+  const c = S.clients[id]; if (!c) return;
+  if (!(id in G.scores)) G.scores[id] = 0;
+  G.names[id] = c.name; if (c.sw) G.sws[id] = c.sw;
+}
+function nextQuestion() {
+  clearTimers();
+  G.qi++;
+  if (G.qi >= G.qs.length) { endGame(); return; }
+  Object.keys(S.clients).filter(eligible).forEach(ensureScore);
+  Object.assign(G, { phase: "countdown", answerer: null, queue: [], tried: new Set(), pend: new Set(), wrong: [], buzzes: [], result: null, openExpired: false, phaseEnd: performance.now() + COUNT_MS });
+  GT.count = setTimeout(openBuzzer, COUNT_MS);
+  pushGame();
+}
+function openBuzzer() {
+  G.phase = "open"; G.openAt = performance.now(); G.phaseEnd = G.openAt + OPEN_MS;
+  GT.open = setTimeout(() => { G.openExpired = true; if (G.phase === "open") reveal(); }, OPEN_MS);
+  pushGame();
+}
+function onBuzz(id) {
+  if (G.phase !== "open" && G.phase !== "answer") return;
+  if (!eligible(id)) { sendTo(id, { t: "info", text: "Du spielst in dieser Runde nicht mit.", cls: "warn" }); return; }
+  if (G.buzzes.some(b => b.id === id) || G.pend.has(id)) return;
+  const c = S.clients[id];
+  const r = route(id, "server");
+  if (r.err) {
+    if (r.partial && r.partial.length > 1) animAll(r.partial, "fail");
+    G.buzzes.push({ id, name: c.name, sw: c.sw, ms: null, lost: r.err });
+    sendTo(id, { t: "info", text: "Dein Buzz ist nicht beim Server angekommen: " + r.err, cls: "bad" });
+    pushGame(); return;
+  }
+  animAll(r.path, "buzz");
+  const lag = lagOf(r.path);
+  G.pend.add(id);
+  const accept = () => {
+    G.pend.delete(id);
+    if (G.phase !== "open" && G.phase !== "answer") return;
+    const ms = Math.round(performance.now() - G.openAt);
+    const blocked = G.tried.has(teamKey(id));
+    G.buzzes.push({ id, name: c.name, sw: c.sw, ms, lag, blocked });
+    if (!blocked) G.queue.push(id);
+    if (G.phase === "open" && !blocked) takeNext(); else pushGame();
+  };
+  if (lag) setTimeout(accept, lag); else accept();
+}
+function takeNext() {
+  clearTimeout(GT.answer);
+  while (G.queue.length && (!S.clients[G.queue[0]] || G.tried.has(teamKey(G.queue[0])))) G.queue.shift();
+  if (!G.queue.length) {
+    G.answerer = null;
+    if (G.openExpired || performance.now() >= G.openAt + OPEN_MS) { reveal(); return; }
+    G.phase = "open"; G.phaseEnd = G.openAt + OPEN_MS; pushGame(); return;
+  }
+  const id = G.queue.shift();
+  G.answerer = id; G.tried.add(teamKey(id)); G.phase = "answer"; G.answerEnd = performance.now() + ANSWER_MS;
+  GT.answer = setTimeout(() => onAnswer(id, -1), ANSWER_MS);
+  pushGame();
+}
+function onAnswer(id, idx) {
+  if (G.phase !== "answer" || id !== G.answerer) return;
+  const q = G.qs[G.qi];
+  if (!(idx >= -1 && idx < q.opts.length) || G.wrong.includes(idx)) return;
+  clearTimeout(GT.answer);
+  ensureScore(id);
+  if (idx === q.correct) {
+    G.scores[id] += POINTS; G.result = { id, ok: true };
+    log(G.names[id] + " antwortet richtig (+" + POINTS + ").", "ok");
+    reveal();
+  } else {
+    if (idx >= 0) G.wrong.push(idx);
+    G.result = { id, ok: false, timeout: idx < 0 };
+    log(G.names[id] + (idx < 0 ? " hat die Zeit überschritten." : " antwortet falsch."), "warn");
+    takeNext();
+  }
+}
+function reveal() { clearTimers(); G.phase = "reveal"; G.answerer = null; pushGame(); }
+function endGame() { clearTimers(); G.phase = "end"; G.answerer = null; log("Quiz-Duell beendet.", "info"); pushGame(); }
+
+function ranking() {
+  return Object.keys(G.scores || {}).map(id => ({ id, name: G.names[id], sw: G.sws[id] || "?", pts: G.scores[id] }))
+    .sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
+}
+function gamePublic(forId) {
+  if (!G || G.phase === "idle") return { phase: "idle" };
+  const q = G.qs[G.qi], now = performance.now();
+  const remain = (G.phase === "countdown" || G.phase === "open") ? G.phaseEnd - now : G.phase === "answer" ? G.answerEnd - now : 0;
+  const max = G.phase === "countdown" ? COUNT_MS : G.phase === "open" ? OPEN_MS : ANSWER_MS;
+  let offline = null;
+  if (forId !== "server") {
+    const c = S.clients[forId];
+    if (!c || !c.sw) offline = "Du hast kein Kabel eingesteckt. Stecke dich in Switch A oder B, um mitzuspielen.";
+    else { const r = route("server", forId); if (r.err) offline = "Keine Verbindung zum Server (simuliert): " + r.err + " Deshalb kommt die Frage bei dir nicht an."; }
+  }
+  const rk = ranking();
+  const teams = { A: 0, B: 0 }; rk.forEach(p => { if (teams[p.sw] !== undefined) teams[p.sw] += p.pts; });
+  const showQ = q && G.phase !== "countdown" && G.phase !== "end" && !offline;
+  const res = G.result ? { ok: G.result.ok, timeout: !!G.result.timeout, id: G.result.id, name: G.names[G.result.id] } : null;
+  return {
+    phase: G.phase, mode: G.mode, qi: G.qi, total: G.qs.length, remain: Math.max(0, Math.round(remain)), max,
+    q: showQ ? { text: q.text, opts: q.opts } : null,
+    correct: G.phase === "reveal" ? q.correct : null,
+    wrong: G.wrong, answerer: G.answerer, answererName: G.answerer ? G.names[G.answerer] || nameOf(G.answerer) : null,
+    result: res, ranking: rk, teams,
+    duelNames: G.duel ? G.duel.map(id => G.names[id] || nameOf(id)) : null,
+    buzzes: G.buzzes.map(b => ({ id: b.id, name: b.name, sw: b.sw, ms: b.ms, lag: b.lag || 0, lost: b.lost || null, blocked: !!b.blocked })),
+    offline, eligible: forId !== "server" && eligible(forId), buzzed: G.buzzes.some(b => b.id === forId)
+  };
+}
+function pushGame() {
+  for (const id in conns) sendTo(id, { t: "game", g: gamePublic(id) });
+  renderGame(gamePublic("server"));
+  $("#btnNext").disabled = G.phase !== "reveal";
+  $("#btnNext").textContent = G.phase === "reveal" && G.qi >= G.qs.length - 1 ? "Endergebnis zeigen" : "Nächste Frage";
+  $("#btnGameEnd").disabled = G.phase === "idle";
+  $("#btnGameEnd").textContent = G.phase === "end" ? "Spiel schließen" : "Beenden";
+  $("#btnGameStart").disabled = G.phase !== "idle" && G.phase !== "end";
+}
+
+/* ---------- Spielanzeige (Server und Schüler) ---------- */
+let lastG = { phase: "idle" }, timerEnd = 0, timerMax = 1, timerIv = null;
+function renderGame(g) {
+  const prev = lastG; lastG = g;
+  if (role === "client" && prev.phase === "idle" && g.phase !== "idle") showView("game");
+  const banner = $("#gBanner"), qEl = $("#gQuestion"), opts = $("#gOpts");
+  const setBanner = (cls, text) => { banner.className = "banner " + cls; banner.textContent = text; banner.classList.toggle("hidden", !text); };
+  const modeText = { teams: "Team A gegen Team B", ffa: "Jeder gegen jeden", duel: "1:1-Duell" }[g.mode] || "Quiz-Duell";
+  $("#gMode").textContent = g.mode === "duel" && g.duelNames ? "1:1-Duell: " + g.duelNames.join(" gegen ") : modeText;
+  $("#gNum").textContent = g.phase === "idle" ? "" : g.phase === "end" ? "Spielende" : "Frage " + (g.qi + 1) + " von " + g.total;
+
+  // Timer
+  timerEnd = performance.now() + (g.remain || 0); timerMax = g.max || 1;
+  clearInterval(timerIv);
+  const tick = () => {
+    const r = Math.max(0, timerEnd - performance.now());
+    const running = g.phase === "countdown" || g.phase === "open" || g.phase === "answer";
+    $("#gTimer").textContent = running ? Math.ceil(r / 1000) + " s" : "";
+    $("#gBar").style.width = running ? (100 * r / timerMax) + "%" : "0%";
+    $("#gBar").style.background = g.phase === "answer" ? "var(--violet)" : g.phase === "countdown" ? "var(--amber)" : "var(--accent)";
+    if (!running || r <= 0) clearInterval(timerIv);
+  };
+  tick(); timerIv = setInterval(tick, 200);
+
+  // Banner und Frage
+  opts.textContent = "";
+  if (g.phase === "idle") {
+    setBanner("", ""); qEl.textContent = role === "host" ? "Wähle rechts einen Spielmodus und starte das Quiz-Duell." : "Warte, bis die Lehrkraft ein Spiel startet …";
+  } else if (g.phase === "end") {
+    const rk = g.ranking || [];
+    let txt;
+    if (g.mode === "teams") txt = g.teams.A === g.teams.B ? "Unentschieden! " + g.teams.A + " : " + g.teams.B : "Team " + (g.teams.A > g.teams.B ? "A" : "B") + " gewinnt mit " + Math.max(g.teams.A, g.teams.B) + " : " + Math.min(g.teams.A, g.teams.B) + " Punkten!";
+    else txt = rk.length ? (rk.length > 1 && rk[0].pts === rk[1].pts ? "Unentschieden an der Spitze!" : rk[0].name + " gewinnt mit " + rk[0].pts + " Punkten!") : "Spiel beendet.";
+    setBanner("ok", "Spielende"); qEl.textContent = "🏆 " + txt;
+  } else if (g.offline) {
+    setBanner("bad", g.offline); qEl.textContent = "Keine Verbindung zum Server.";
+  } else {
+    if (g.phase === "countdown") { setBanner("wait", "Gleich geht's los … mach dich bereit!"); qEl.textContent = "Frage " + (g.qi + 1) + " wird geladen …"; }
+    else {
+      qEl.textContent = g.q ? g.q.text : "";
+      if (g.phase === "open") {
+        let t = g.result && !g.result.ok ? (g.result.timeout ? g.result.name + " war zu langsam. " : g.result.name + " lag falsch. ") : "";
+        setBanner("", t + "Buzzer ist frei!" + (role === "client" && !g.eligible ? " (Du schaust in dieser Runde zu.)" : ""));
+      } else if (g.phase === "answer") {
+        const mine = g.answerer === myId;
+        let t = g.result && !g.result.ok ? (g.result.timeout ? g.result.name + " war zu langsam. " : g.result.name + " lag falsch. ") : "";
+        setBanner("turn", t + (mine ? "Du bist dran! Wähle die richtige Antwort." : g.answererName + " ist dran und wählt eine Antwort …"));
+      } else if (g.phase === "reveal") {
+        if (g.result && g.result.ok) setBanner("ok", "Richtig! " + g.result.name + " bekommt " + POINTS + " Punkte" + (g.mode === "teams" ? " für das Team." : "."));
+        else setBanner("bad", "Niemand hat richtig geantwortet.");
+      }
+      if (g.q) g.q.opts.forEach((o, i) => {
+        const b = h("button", "opt");
+        b.appendChild(h("b", "", "ABCD"[i])); b.appendChild(h("span", "", o));
+        if (g.wrong && g.wrong.includes(i)) b.classList.add("wrong");
+        if (g.correct === i) b.classList.add("right");
+        const canAnswer = role === "client" && g.phase === "answer" && g.answerer === myId && !(g.wrong || []).includes(i);
+        if (canAnswer) { b.classList.add("mine"); b.onclick = () => sendAnswer(i); } else b.disabled = true;
+        opts.appendChild(b);
+      });
+    }
+  }
+
+  // Buzzer
+  const bz = $("#btnBuzz");
+  const canBuzz = role === "client" && !g.offline && g.eligible && !g.buzzed && (g.phase === "open" || g.phase === "answer");
+  bz.disabled = !canBuzz;
+  bz.textContent = g.buzzed && (g.phase === "open" || g.phase === "answer") ? "Gebuzzert ✓" : "BUZZ!";
+  $("#gStatus").textContent = g.phase === "idle" ? "Sobald der Buzzer frei ist: drücken (oder Leertaste). Wer zuerst beim Server ankommt, darf antworten."
+    : g.offline ? "Ohne Verbindung zum Server kommt dein Buzz nicht an."
+    : g.phase === "countdown" ? "Noch nicht drücken – gleich wird der Buzzer freigegeben."
+    : g.buzzed ? "Dein Buzz wurde gesendet. Schau in die Auswertung!"
+    : canBuzz ? "Jetzt drücken – oder Leertaste!" : "";
+
+  // Punktestand
+  const tm = $("#gTeams"); tm.textContent = "";
+  tm.classList.toggle("hidden", g.mode !== "teams" || g.phase === "idle");
+  if (g.mode === "teams" && g.teams) for (const t of ["A", "B"]) {
+    const d = h("div", "team"); d.appendChild(h("div", "muted small", "Team " + t + " · Switch " + t)); d.appendChild(h("div", "pts", String(g.teams[t]))); tm.appendChild(d);
+  }
+  const rkEl = $("#gRank"); rkEl.textContent = "";
+  (g.ranking || []).forEach(p => {
+    const li = h("li", p.id === myId ? "me" : "", p.name + (g.mode === "teams" ? " (" + p.sw + ")" : ""));
+    li.appendChild(h("span", "", String(p.pts))); rkEl.appendChild(li);
+  });
+  if (!(g.ranking || []).length) rkEl.appendChild(h("li", "muted", "noch keine Spieler"));
+
+  // Buzzer-Auswertung
+  const tb = $("#gBuzzes"); tb.textContent = "";
+  const bl = (g.buzzes || []).slice().sort((a, b) => (a.ms === null) - (b.ms === null) || (a.ms || 0) - (b.ms || 0));
+  let nr = 0;
+  bl.forEach(b => {
+    const tr = tb.insertRow();
+    if (b.id === myId) tr.style.color = "#d9ccff";
+    tr.insertCell().textContent = b.ms === null ? "–" : String(++nr);
+    tr.insertCell().textContent = b.name;
+    tr.insertCell().textContent = b.sw ? "Switch " + b.sw : "–";
+    const td = tr.insertCell();
+    if (b.ms === null) { td.textContent = "verloren"; td.style.color = "var(--red)"; td.title = b.lost || ""; }
+    else td.textContent = "+" + b.ms + " ms" + (b.lag ? " (Überlast +" + b.lag + ")" : "") + (b.blocked ? " · Team schon dran" : "");
+  });
+  if (!bl.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 4; td.className = "muted"; td.textContent = "Noch kein Buzz."; }
+}
+function sendAnswer(i) { if (hostConn && hostConn.open) hostConn.send({ t: "answer", idx: i }); }
+function buzz() { if (!$("#btnBuzz").disabled && hostConn && hostConn.open) { hostConn.send({ t: "buzz" }); $("#btnBuzz").disabled = true; } }
+$("#btnBuzz").onclick = buzz;
+document.addEventListener("keydown", e => {
+  if (role !== "client" || $("#viewGame").classList.contains("hidden")) return;
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); buzz(); }
+  const k = "1234".indexOf(e.key);
+  if (k >= 0 && lastG.phase === "answer" && lastG.answerer === myId) sendAnswer(k);
+});
+
+/* =====================================================================
    SCHÜLER = CLIENT
    ===================================================================== */
 function joinRoom() {
@@ -509,6 +988,7 @@ function joinRoom() {
       log("Die Verbindung zum Server (Lehrer-Rechner) ist abgebrochen.", "bad");
       $("#dHost").textContent = "getrennt";
       hint("Die Verbindung zum Server ist weg. Ohne Server funktioniert das ganze Netzwerk nicht – genau wie bei einer echten LAN-Party. Lade die Seite neu, um wieder beizutreten.");
+      renderGame({ phase: "idle" });
     });
     setTimeout(() => {
       if (!opened) {
@@ -552,6 +1032,7 @@ function clientOnData(d) {
     case "pingFail": onPingFail(d.pid, d.reason); break;
     case "anim": animate(d.path, d.kind); break;
     case "hping": hostConn.send({ t: "hpong", hid: d.hid }); break;
+    case "game": if (d.g) renderGame(d.g); break;
   }
 }
 
@@ -637,11 +1118,12 @@ function render() {
     }
     g.appendChild(grp);
   };
-  const box = (cx, cy, w, h, fill, stroke, t1, t2, failed, onclick, title) => {
+  const box = (cx, cy, w, hh, fill, stroke, t1, t2, failed, warn, onclick, title) => {
     const grp = el("g", onclick ? { class: "clickable" } : {});
-    grp.appendChild(el("rect", { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 8, fill: failed ? "#3a1520" : fill, stroke: failed ? "#ff5d6c" : stroke, "stroke-width": 1.5 }));
-    grp.appendChild(el("text", { x: cx, y: t2 ? cy - 4 : cy + 5, "text-anchor": "middle", fill: "#e8ebf7", "font-size": 14, "font-weight": 600 }, t1));
-    if (t2) grp.appendChild(el("text", { x: cx, y: cy + 13, "text-anchor": "middle", fill: failed ? "#ff9aa4" : "#9aa3c7", "font-size": 11.5 }, failed ? "ausgefallen" : t2));
+    grp.appendChild(el("rect", { x: cx - w / 2, y: cy - hh / 2, width: w, height: hh, rx: 8, fill: failed ? "#3a1520" : warn ? "#3a2c12" : fill, stroke: failed ? "#ff5d6c" : warn ? "#ffb547" : stroke, "stroke-width": 1.5 }));
+    grp.appendChild(el("text", { x: cx, y: t2 || failed || warn ? cy - 4 : cy + 5, "text-anchor": "middle", fill: "#e8ebf7", "font-size": 14, "font-weight": 600 }, t1));
+    const sub = failed ? "ausgefallen" : warn ? "überlastet (+" + LAG_MS + " ms)" : t2;
+    if (sub) grp.appendChild(el("text", { x: cx, y: cy + 13, "text-anchor": "middle", fill: failed ? "#ff9aa4" : warn ? "#ffd38a" : "#9aa3c7", "font-size": 11.5 }, sub));
     if (onclick) { grp.addEventListener("click", onclick); grp.appendChild(el("title", {}, title)); }
     g.appendChild(grp);
   };
@@ -690,10 +1172,10 @@ function render() {
   }
 
   // Geräte oben (über den Kabeln zeichnen)
-  box(480, 45, 170, 44, "#1f2a3f", "#ffb547", "Server", SERVER_IP + " · Lehrkraft", false);
-  box(480, 135, 200, 40, "#231f45", "#a98bff", "Haupt-Switch", "", F.hs, isHost ? () => setFail("hs", !F.hs) : null, "Haupt-Switch aus-/einschalten");
-  box(240, 225, 180, 40, "#231f45", "#a98bff", "Neben-Switch A", "Team A", F.nsA, isHost ? () => setFail("nsA", !F.nsA) : null, "Switch A aus-/einschalten");
-  box(720, 225, 180, 40, "#231f45", "#a98bff", "Neben-Switch B", "Team B", F.nsB, isHost ? () => setFail("nsB", !F.nsB) : null, "Switch B aus-/einschalten");
+  box(480, 45, 170, 44, "#1f2a3f", "#ffb547", "Server", SERVER_IP + " · Lehrkraft", false, false);
+  box(480, 135, 200, 40, "#231f45", "#a98bff", "Haupt-Switch", "", F.hs, false, isHost ? () => setFail("hs", !F.hs) : null, "Haupt-Switch aus-/einschalten");
+  box(240, 225, 180, 40, "#231f45", "#a98bff", "Neben-Switch A", "Team A", F.nsA, F.lagA, isHost ? () => setFail("nsA", !F.nsA) : null, "Switch A aus-/einschalten");
+  box(720, 225, 180, 40, "#231f45", "#a98bff", "Neben-Switch B", "Team B", F.nsB, F.lagB, isHost ? () => setFail("nsB", !F.nsB) : null, "Switch B aus-/einschalten");
   NODE = { server: [480, 45], hs: [480, 135], nsA: [240, 225], nsB: [720, 225] };
 }
 
@@ -702,7 +1184,7 @@ function animate(path, kind) {
   if (!Array.isArray(path) || path.length < 2) return;
   const segs = [];
   for (let i = 1; i < path.length; i++) { const pts = EDGE[path[i - 1] + ">" + path[i]]; if (!pts) return; segs.push(pts); }
-  const color = kind === "pong" ? "#3ddc97" : kind === "fail" ? "#ff5d6c" : "#3cc8ff";
+  const color = kind === "pong" ? "#3ddc97" : kind === "fail" ? "#ff5d6c" : kind === "buzz" ? "#ffb547" : "#3cc8ff";
   const dot = el("circle", { r: 7, fill: color, stroke: "#0e1120", "stroke-width": 2 });
   $("#gPkt").appendChild(dot);
   const lens = segs.map(pts => { const L = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(l); tot += l; } return { L, tot }; });
